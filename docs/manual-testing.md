@@ -93,6 +93,7 @@ As the viewer:
 ## 6. Signing in with GitHub
 
 - [ ] Turn on **Sign in with GitHub** in the **Sign-In** section of Administration. The sign-in page now offers it.
+- [ ] Open the CMS on a second allowed domain, e.g. `localhost`, where the settings haven’t been saved from: the sign-in page doesn’t offer GitHub. Saving the **Sign-In** settings there as an admin makes it appear.
 - [ ] Give the editor a GitHub username in the **Users** section. The editor signs in with that GitHub account in the popup, and lands signed in as the editor. The **Users** section shows the account as linked.
 - [ ] A GitHub account that no user has and no sign-up rule covers is refused, with a message saying they aren’t invited.
 - [ ] **Link GitHub Account** in the account menu, for a password user: after the popup, they can sign in either way.
