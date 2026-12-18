@@ -46,9 +46,11 @@ Open the CMS and choose **Use Admin Secret** on the sign-in page. The wizard:
 
 It shows one step at a time. Opened again once both are done, it sums up the setup, and **Reset Admin Password** sets a new password for an admin who can’t sign in.
 
-Then sign in with the admin account. **Administration**, next to the other pages in the toolbar, lets you add people under **Users**, choose who can sign in with GitHub under **Sign-In**, edit the allowed domains under **Domains**, check the GitHub App under **GitHub**, and share API keys and the deploy hook with everyone under **Credentials**.
+Then sign in with the admin account. **Administration**, next to the other pages in the toolbar, lets you add people under **Users**, choose who can sign in with GitHub under **Sign-In**, edit the allowed domains under **Domains**, check the GitHub App under **GitHub**, share API keys and the deploy hook with everyone under **Credentials**, and read the audit log under **Audit Log**.
 
 Signing in with GitHub returns to the CMS page an admin last saved the **Sign-In** settings from, as it does for a link sent by email (see [below](#signing-in-with-a-link-sent-by-email)). A site used on more than one domain, e.g. its production domain and `localhost`, needs the settings saved once from each, by an admin who signs in with a password there; until then, the sign-in page there doesn’t offer GitHub, and starting a sign-in fails with `unknown_cms_page`. The same goes for GitLab, Gitea and Forgejo.
+
+**Audit Log** lists the events the service records, newest first, 50 at a time, from `GET /v1/audit` (admins only; added in v1.4.0). Pass `before=<id>` of the oldest event you have to get the next page; `has_more` says whether there is one.
 
 Keys entered under **Credentials**, e.g. for a translation service or cloud storage, are used by everyone who signs in, unless they enter their own in Settings. The CMS calls these services from the browser, so anyone who can sign in can read the keys: only share keys you’re happy for the whole team to have.
 
