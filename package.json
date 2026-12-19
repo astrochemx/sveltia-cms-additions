@@ -45,23 +45,23 @@
   },
   "dependencies": {
     "better-auth": "1.7.30",
-    "hono": "^5.0.1",
-    "kysely": "0.29.9"
+    "hono": "^5.0.3",
+    "kysely": "0.29.10"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/vitest-plugin": "^1.13.0",
     "@stylistic/eslint-plugin": "^6.1.0",
     "cspell": "^10.7.0",
     "eslint": "^9.39.5",
     "eslint-config-airbnb-extended": "^3.3.0",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-jsdoc": "^65.7.5",
-    "eslint-plugin-package-json": "^1.15.0",
+    "eslint-plugin-jsdoc": "^65.8.7",
+    "eslint-plugin-package-json": "^1.15.1",
     "eslint-plugin-unused-imports": "^4.4.1",
     "globals": "^17.15.0",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "vitest": "^5.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   },
   "engines": {
     "node": ">=26"
