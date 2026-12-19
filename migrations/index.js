@@ -336,6 +336,36 @@ export const migrations = [
       'CREATE INDEX auth_code_challenge ON auth_code (code_challenge)',
     ],
   },
+  {
+    version: 12,
+    name: 'scheduled-publishing',
+    statements: [
+      // Entries to publish, or delete, at a set time, one per entry: the pull request to merge,
+      // pinned to the commit its branch pointed at when it was scheduled, what merging it does, and
+      // how the attempts are going. The
+      // version goes up on every change, so a run of the jobs can tell its row hasn’t changed
+      'CREATE TABLE scheduled_publish (entry_key TEXT PRIMARY KEY, ' +
+        'pull_request INTEGER NOT NULL, branch TEXT NOT NULL, head_sha TEXT NOT NULL, ' +
+        'base_branch TEXT NOT NULL, action TEXT NOT NULL, merge_method TEXT NOT NULL, ' +
+        'title TEXT NOT NULL, ' +
+        'publish_at INTEGER NOT NULL, user_id TEXT REFERENCES "user" ("id") ON DELETE SET NULL, ' +
+        'status TEXT NOT NULL, error TEXT, merge_sha TEXT, attempts INTEGER NOT NULL, ' +
+        'next_attempt_at INTEGER NOT NULL, version INTEGER NOT NULL, ' +
+        'created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
+      'CREATE INDEX scheduled_publish_due ON scheduled_publish (status, next_attempt_at)',
+    ],
+  },
+  {
+    version: 13,
+    name: 'scheduled-builds',
+    statements: [
+      // When to rebuild the site for an entry dated in the future, which a site builder leaves out
+      // until then, one per entry, and when the deploy hook last failed for it
+      'CREATE TABLE scheduled_build (entry_key TEXT PRIMARY KEY, build_at INTEGER NOT NULL, ' +
+        'failed_at INTEGER, updated_at INTEGER NOT NULL)',
+      'CREATE INDEX scheduled_build_at ON scheduled_build (build_at)',
+    ],
+  },
 ];
 
 /**
