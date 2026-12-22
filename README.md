@@ -30,7 +30,7 @@ pnpm check                      # ESLint, Prettier, cSpell and audit
 - `lib/platforms/memory/` keeps everything in one Node process, for the tests. It isn’t part of the package.
 - `lib/types.js` defines the `Platform` interfaces a platform implements: the site’s database, rate limits, a scheduler for the jobs, and live updates. A platform without live updates says so, and the tabs then send heartbeats instead; the CMS doesn’t poll yet.
 - `migrations/` holds the schema, which each site’s database is migrated to on its first request after a deploy.
-- `templates/cloudflare/` is the small wrapper that users deploy; it depends on the published `@sveltia/cms-additions` package.
+- `templates/cloudflare/` is the small wrapper that users deploy; it depends on the published `@sveltia/cms-additions` package. It has its own lockfile, so whenever its `package.json` changes, e.g. to bump the version after a release, run `pnpm install --lockfile-only` in that folder and commit `pnpm-lock.yaml` with it.
 
 [`docs/portability.md`](docs/portability.md) explains the design, and the plan for other platforms and Git providers.
 

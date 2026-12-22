@@ -22,11 +22,110 @@ const rebuildTable = ({ table, columns, names, dates, indexes = [] }) => [
 ];
 
 /**
+ * Get the triggers that refuse a value encrypted with a data key older than the stored one, e.g.
+ * written by a request that read the key before it was rotated.
+ * @param {string} table Table name.
+ * @param {string} column Name of the column with the ciphertext.
+ * @returns {string[]} Statements.
+ */
+const getStaleWriteTriggers = (table, column) =>
+  [
+    ['insert', 'INSERT'],
+    ['update', `UPDATE OF ${column}`],
+  ].map(
+    ([name, event]) =>
+      `CREATE TRIGGER ${table}_stale_${name} BEFORE ${event} ON ${table} ` +
+      `WHEN NEW.${column} GLOB '[0-9]*' AND ` +
+      `CAST(NEW.${column} AS INTEGER) < (SELECT version FROM data_key WHERE id = 1) ` +
+      "BEGIN SELECT RAISE(ABORT, 'data_key_stale'); END",
+  );
+
+/**
+ * Get the trigger that applies a rotation of the data key.
+ * @returns {string} Statement.
+ */
+const getRotationTrigger = () => {
+  // The tables with a ciphertext: how a staged value’s `row_id2` is matched, and what discards a
+  // value that can’t be decrypted
+  const tables = [
+    {
+      table: 'setting',
+      column: 'ciphertext',
+      id: 'key',
+      id2: "''",
+      discard: 'DELETE FROM setting',
+    },
+    {
+      table: 'issued_token',
+      column: 'token_ciphertext',
+      id: 'id',
+      id2: "''",
+      discard: 'DELETE FROM issued_token',
+    },
+    {
+      table: 'provider_account',
+      column: 'refresh_token_ciphertext',
+      id: 'user_id',
+      id2: 'provider_account.provider',
+      discard:
+        'UPDATE provider_account SET refresh_token_ciphertext = NULL, ' +
+        'refresh_token_expires_at = NULL',
+    },
+    {
+      table: 'auth_code',
+      column: 'link_ciphertext',
+      id: 'code_hash',
+      id2: "''",
+      discard: 'DELETE FROM auth_code',
+    },
+  ];
+
+  return [
+    'CREATE TRIGGER data_key_rotation_apply AFTER INSERT ON data_key_rotation BEGIN',
+    // The key is still the one the values were re-encrypted from
+    "SELECT RAISE(ABORT, 'data_key_rotation_conflict') WHERE NOT EXISTS (SELECT 1 FROM data_key " +
+      'WHERE id = 1 AND version = NEW.from_version AND wrapped = NEW.from_wrapped);',
+    // First, so the new values pass the checks for stale ones
+    'UPDATE data_key SET version = NEW.version, wrapped = NEW.wrapped, ' +
+      "updated_at = CAST(ROUND(unixepoch('subsec') * 1000) AS INTEGER) WHERE id = 1;",
+    ...tables.flatMap(({ table, column, id, id2, discard }) => {
+      // The staged value for a row, while the row still holds what was re-encrypted
+      const staged =
+        `FROM data_key_rotation_value AS v WHERE v.rotation_id = NEW.id AND v.kind = '${table}' ` +
+        `AND v.row_id = ${table}.${id} AND v.row_id2 = ${id2} ` +
+        `AND v.old_ciphertext = ${table}.${column}`;
+
+      return [
+        `${discard} WHERE EXISTS (SELECT 1 ${staged} AND v.new_ciphertext IS NULL);`,
+        `UPDATE ${table} SET ${column} = (SELECT v.new_ciphertext ${staged}) ` +
+          `WHERE EXISTS (SELECT 1 ${staged} AND v.new_ciphertext IS NOT NULL);`,
+      ];
+    }),
+    // A value written or changed since the values were read would be left unreadable
+    ...tables.map(
+      ({ table, column }) =>
+        `SELECT RAISE(ABORT, 'data_key_rotation_conflict') WHERE EXISTS (SELECT 1 FROM ${table} ` +
+        `WHERE ${column} IS NOT NULL AND CAST(${column} AS INTEGER) <> NEW.version);`,
+    ),
+    // Sessions are signed with a key derived from the old data key
+    'DELETE FROM session;',
+    'DELETE FROM data_key_rotation_value WHERE rotation_id = NEW.id;',
+    'DELETE FROM data_key_rotation WHERE id = NEW.id;',
+    'END',
+  ].join(' ');
+};
+
+/**
  * SQLite migrations of a tenant’s database, which each tenant’s Durable Object applies to its own
  * storage on its first request after a deploy. Within a major version, migrations only add tables
  * and columns, so the previous release still runs against the newer schema after a rollback. The
  * exceptions are versions 7 and 9, which change the date columns and rename the GitHub accounts,
  * released before 1.0.
+ *
+ * The data itself has one exception too: a data key created or replaced since it was bound to the
+ * site (on a new site, or by a re-key or a rotation; see `SITE_BOUND_VERSION` in
+ * `../lib/core/crypto/data-key.js`) can’t be unlocked by an older release, which reports it as
+ * locked. Starting over there would discard the stored secrets.
  * @import { Migration } from '../lib/types.js';
  * @type {Migration[]}
  */
@@ -364,6 +463,49 @@ export const migrations = [
       'CREATE TABLE scheduled_build (entry_key TEXT PRIMARY KEY, build_at INTEGER NOT NULL, ' +
         'failed_at INTEGER, updated_at INTEGER NOT NULL)',
       'CREATE INDEX scheduled_build_at ON scheduled_build (build_at)',
+    ],
+  },
+  {
+    version: 14,
+    name: 'lock-ticket-sessions',
+    statements: [
+      // The session a ticket was issued to, without which it can’t open a connection
+      'ALTER TABLE lock_ticket ADD COLUMN session_id TEXT',
+    ],
+  },
+  {
+    version: 15,
+    name: 'data-key-rotation',
+    // Rotating the data key re-encrypts every value at once. Kysely on a Durable Object has no
+    // interactive transactions, so the new values are staged first, and one `INSERT` into
+    // `data_key_rotation` has a trigger apply them all, which SQLite does entirely or not at all.
+    // Rebuilding one of the tables with a ciphertext drops its triggers, so a migration that does
+    // has to create them again. A new ciphertext column needs them from a new migration, and an entry
+    // in `lib/core/crypto/encrypted-columns.js`
+    statements: [
+      // The re-encrypted values, `new_ciphertext` being `NULL` for one that can’t be decrypted.
+      // `row_id2` is the second part of a row’s key, or empty
+      'CREATE TABLE data_key_rotation_value (rotation_id TEXT NOT NULL, kind TEXT NOT NULL, ' +
+        'row_id TEXT NOT NULL, row_id2 TEXT NOT NULL, old_ciphertext TEXT NOT NULL, ' +
+        'new_ciphertext TEXT, PRIMARY KEY (rotation_id, kind, row_id, row_id2))',
+      'CREATE TABLE data_key_rotation (id TEXT PRIMARY KEY, from_version INTEGER NOT NULL, ' +
+        'from_wrapped TEXT NOT NULL, version INTEGER NOT NULL, wrapped TEXT NOT NULL)',
+      getRotationTrigger(),
+      ...[
+        ['setting', 'ciphertext'],
+        ['issued_token', 'token_ciphertext'],
+        ['provider_account', 'refresh_token_ciphertext'],
+        ['auth_code', 'link_ciphertext'],
+      ].flatMap(([table, column]) => getStaleWriteTriggers(table, column)),
+    ],
+  },
+  {
+    version: 16,
+    name: 'provider-access-rejection',
+    statements: [
+      // When the provider refused the user’s own token or refresh token, which counts as no access
+      // until they sign in with it again
+      'ALTER TABLE provider_account ADD COLUMN access_rejected_at INTEGER',
     ],
   },
 ];

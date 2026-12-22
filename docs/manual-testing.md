@@ -27,7 +27,7 @@ backend:
 ## 1. Setup wizard
 
 - [ ] `GET /` on the Worker shows the product name and version, and says to finish setup in the CMS.
-- [ ] `GET /version` reports `setup.admin_secret: "ok"`, no admin and no GitHub App.
+- [ ] `GET /version` with the admin secret (`-H "Authorization: Bearer $ADMIN_SECRET"`) reports `setup.admin_secret: "ok"`, no admin and no GitHub App. Without it, there is no `setup` at all.
 - [ ] The sign-in page offers **Use Admin Secret**. A wrong secret is refused with a clear message; repeated wrong secrets are eventually rate-limited.
 - [ ] With the right secret, the wizard shows “Step 1 of 2” and creates the first admin; only then does the GitHub step appear. The site’s domain is added to the allowed domains.
 - [ ] The wizard registers the GitHub App: GitHub shows the manifest with the expected name and permissions, then asks to install it. Install it on **Only select repositories**, with the test repository only.

@@ -1,0 +1,12 @@
+# Supply chain protection for the build that deploys the Worker
+
+# Only these dependencies may run install scripts
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+# Don’t install a release until it has been public for a day, except Sveltia’s own packages
+minimumReleaseAge: 1440
+
+minimumReleaseAgeExclude:
+  - '@sveltia/*'

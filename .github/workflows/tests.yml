@@ -18,15 +18,18 @@ jobs:
           # The tests run in workerd, with real Durable Objects, and the core’s on Node as well
           - name: Test
             command: pnpm test
+          # Deployments install from the template’s own lockfile, so it has to match its package.json
+          - name: Template
+            command: pnpm --dir templates/cloudflare install --frozen-lockfile --lockfile-only
     steps:
       - name: Checkout the branch
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install pnpm and Node.js
-        uses: pnpm/setup@v3.2.0
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          version: latest
+          version: 12.21.0
           runtime: node@26
           cache: true
       - name: Install dependencies
