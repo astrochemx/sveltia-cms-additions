@@ -1,6 +1,6 @@
 {
   "name": "@sveltia/cms-additions",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Server-side additions to Sveltia CMS: user management, roles, commits without a Git account, and entry locking.",
   "keywords": [
     "sveltia",
