@@ -1,6 +1,6 @@
 {
   "name": "sveltia-cms-additions-worker",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Deployment of Sveltia CMS Additions on Cloudflare Workers",
   "license": "MIT",
@@ -10,10 +10,10 @@
     "dev": "wrangler dev"
   },
   "dependencies": {
-    "@sveltia/cms-additions": "1.4.0"
+    "@sveltia/cms-additions": "1.5.0"
   },
   "devDependencies": {
-    "wrangler": "4.176.0"
+    "wrangler": "4.176.2"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.30.1"
 }
